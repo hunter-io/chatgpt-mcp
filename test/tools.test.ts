@@ -1078,7 +1078,11 @@ describe("List-Email-Accounts (Group 01)", () => {
 
     expect(mockFetch).toHaveBeenCalledWith("https://api.hunter.io/v2/email-accounts", {
       method: "GET",
-      headers: { "X-SOURCE": "hunter-chatgpt", Authorization: "Bearer test-api-key", "X-MCP-TOOL": "List-Email-Accounts" },
+      headers: {
+        "X-SOURCE": "hunter-chatgpt",
+        Authorization: "Bearer test-api-key",
+        "X-MCP-TOOL": "List-Email-Accounts",
+      },
       body: undefined,
     })
   })
@@ -1299,7 +1303,11 @@ describe("List-Sequence-Follow-Ups (Group 02)", () => {
 
     expect(mockFetch).toHaveBeenCalledWith("https://api.hunter.io/v2/sequences/7/follow-ups", {
       method: "GET",
-      headers: { "X-SOURCE": "hunter-chatgpt", Authorization: "Bearer test-api-key", "X-MCP-TOOL": "List-Sequence-Follow-Ups" },
+      headers: {
+        "X-SOURCE": "hunter-chatgpt",
+        Authorization: "Bearer test-api-key",
+        "X-MCP-TOOL": "List-Sequence-Follow-Ups",
+      },
       body: undefined,
     })
   })
@@ -1900,7 +1908,11 @@ describe("Get-Sequence-Stats (Group 06)", () => {
 
     expect(mockFetch).toHaveBeenCalledWith("https://api.hunter.io/v2/sequences/7/stats", {
       method: "GET",
-      headers: { "X-SOURCE": "hunter-chatgpt", Authorization: "Bearer test-api-key", "X-MCP-TOOL": "Get-Sequence-Stats" },
+      headers: {
+        "X-SOURCE": "hunter-chatgpt",
+        Authorization: "Bearer test-api-key",
+        "X-MCP-TOOL": "Get-Sequence-Stats",
+      },
       body: undefined,
     })
   })
@@ -2881,7 +2893,11 @@ describe("Company-List Favorite/Unfavorite (Group 09)", () => {
 
     expect(mockFetch).toHaveBeenCalledWith("https://api.hunter.io/v2/company-lists/7/favorite", {
       method: "DELETE",
-      headers: { "X-SOURCE": "hunter-chatgpt", Authorization: "Bearer test-api-key", "X-MCP-TOOL": "Unfavorite-Company-List" },
+      headers: {
+        "X-SOURCE": "hunter-chatgpt",
+        Authorization: "Bearer test-api-key",
+        "X-MCP-TOOL": "Unfavorite-Company-List",
+      },
       body: undefined,
     })
     expect(result.isError).toBeUndefined()
@@ -3278,7 +3294,11 @@ describe("Connected Apps (Group 11)", () => {
 
     expect(mockFetch).toHaveBeenCalledWith("https://api.hunter.io/v2/connected-apps", {
       method: "GET",
-      headers: { "X-SOURCE": "hunter-chatgpt", Authorization: "Bearer test-api-key", "X-MCP-TOOL": "List-Connected-Apps" },
+      headers: {
+        "X-SOURCE": "hunter-chatgpt",
+        Authorization: "Bearer test-api-key",
+        "X-MCP-TOOL": "List-Connected-Apps",
+      },
       body: undefined,
     })
   })
@@ -3392,7 +3412,11 @@ describe("Connected Apps (Group 11)", () => {
 
     expect(mockFetch).toHaveBeenCalledWith("https://api.hunter.io/v2/connected-apps/3", {
       method: "GET",
-      headers: { "X-SOURCE": "hunter-chatgpt", Authorization: "Bearer test-api-key", "X-MCP-TOOL": "Get-Connected-App" },
+      headers: {
+        "X-SOURCE": "hunter-chatgpt",
+        Authorization: "Bearer test-api-key",
+        "X-MCP-TOOL": "Get-Connected-App",
+      },
       body: undefined,
     })
     expect(result.isError).toBeUndefined()
@@ -3547,7 +3571,8 @@ describe("HUN-20170: 402 quota response scrubs the upstream upgrade CTA", () => 
                 {
                   id: "too_many_requests",
                   code: 429,
-                  details: "You've reached the limit for the number of verifications per billing period included in your plan.",
+                  details:
+                    "You've reached the limit for the number of verifications per billing period included in your plan.",
                 },
               ],
             }),
@@ -3568,6 +3593,93 @@ describe("HUN-20170: 402 quota response scrubs the upstream upgrade CTA", () => 
     } finally {
       warnSpy.mockRestore()
     }
+  })
+})
+
+// HUN-25329: a tiered team's natural-language Discover searches count against the
+// monthly AI budget it shares with the app. Rails refuses the next one with a 429
+// `discover_ai_limit_reached` and a Retry-After of up to a month, so a retry only
+// burns the agent's turns.
+describe("HUN-25329: a reached monthly Discover AI budget is not retryable", () => {
+  beforeEach(() => {
+    registeredTools.clear()
+    registerAllTools()
+  })
+
+  function stubHunter429(id: string, details: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: { get: (name: string) => (name.toLowerCase() === "retry-after" ? "2592000" : null) },
+        text: () => Promise.resolve(JSON.stringify({ errors: [{ id, code: 429, details }] })),
+      }),
+    )
+  }
+
+  async function callFindCompanies() {
+    const result = await registeredTools.get("Find-Companies")!.handler({ query: "fintech startups in Lisbon" })
+    const error = (
+      result.structuredContent as {
+        error: { code: string; retryable: boolean; message: string; field?: string; retry_after_seconds?: number }
+      }
+    ).error
+    return { result, error }
+  }
+
+  it("turns discover_ai_limit_reached into a non-retryable quota_exceeded about the AI search budget", async () => {
+    stubHunter429(
+      "discover_ai_limit_reached",
+      "Your team has used its monthly Discover AI search budget, which the Hunter app and the API share. It renews on December 1.",
+    )
+
+    const { result, error } = await callFindCompanies()
+
+    expect(result.isError).toBe(true)
+    expect(error).toMatchObject({ code: "quota_exceeded", retryable: false, field: "discover_ai_limit_reached" })
+    expect(error.retry_after_seconds).toBeUndefined()
+    expect(error.message).toBe(
+      "Your team has used its monthly Discover AI search budget, which the Hunter app and the API share. It renews on December 1. Until then, searches by exact domain still work, and so does Discover in the Hunter app with its filters. Retrying a natural-language query will not help.",
+    )
+    expect(result.content[0]?.text).toBe(error.message)
+  })
+
+  it("says the budget renews when Rails sends no details", async () => {
+    stubHunter429("discover_ai_limit_reached", "")
+
+    const { error } = await callFindCompanies()
+
+    expect(error.message).toBe(
+      "Your team has used its monthly Discover AI search budget, which the Hunter app and the API share. It renews at the start of your next monthly period. Until then, searches by exact domain still work, and so does Discover in the Hunter app with its filters. Retrying a natural-language query will not help.",
+    )
+  })
+
+  it("still reads a too_many_requests 429 as out of credits", async () => {
+    stubHunter429(
+      "too_many_requests",
+      "You've reached the limit for the number of searches per billing period included in your plan.",
+    )
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+
+    try {
+      const { error } = await callFindCompanies()
+
+      expect(error).toMatchObject({ code: "quota_exceeded", retryable: false, field: "too_many_requests" })
+      expect(error.message).toBe(
+        "Your monthly Hunter quota is exhausted. Quota resets at the start of your next billing cycle.",
+      )
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it("keeps a 429 with an unknown id as a retryable rate_limited", async () => {
+    stubHunter429("some_new_throttle", "Slow down.")
+
+    const { error } = await callFindCompanies()
+
+    expect(error).toMatchObject({ code: "rate_limited", retryable: true, retry_after_seconds: 2592000 })
   })
 })
 
@@ -4249,11 +4361,23 @@ describe("HUN-24022: lead and add-recipients output schemas admit the nulls Rail
 
   // HUN-25429: Get-Sequence and List-Sequences say why and when a sequence was paused.
   it("List-Sequences publishes pause_reason and paused_at", async () => {
-    const sequence = { id: 7, name: "Investors", paused: true, pause_reason: "manual", paused_at: "2026-11-19 10:00:00 UTC" }
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okJson({ data: { sequences: [sequence] }, meta: { limit: 20, offset: 0 } })))
+    const sequence = {
+      id: 7,
+      name: "Investors",
+      paused: true,
+      pause_reason: "manual",
+      paused_at: "2026-11-19 10:00:00 UTC",
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(okJson({ data: { sequences: [sequence] }, meta: { limit: 20, offset: 0 } })),
+    )
     const result = await registeredTools.get("List-Sequences")!.handler({})
     expect(validate("List-Sequences", result.structuredContent).error).toBeUndefined()
-    expect(result.structuredContent.data.sequences[0]).toMatchObject({ pause_reason: "manual", paused_at: sequence.paused_at })
+    expect(result.structuredContent.data.sequences[0]).toMatchObject({
+      pause_reason: "manual",
+      paused_at: sequence.paused_at,
+    })
   })
 
   // HUN-25342: Get-Lead and List-Leads emit the lead's tags as `lead_tags`.
@@ -4761,7 +4885,9 @@ describe("HUN-24702: Lead-Exists finds a lead in no list", () => {
 
     const result = await lookUp("auto@example.com")
 
-    expect(fetchMock.mock.calls.map((call) => call[0] as string).some((url) => url.includes("/leads/exist"))).toBe(false)
+    expect(fetchMock.mock.calls.map((call) => call[0] as string).some((url) => url.includes("/leads/exist"))).toBe(
+      false,
+    )
     expect(fetchMock.mock.calls[1]?.[0]).toContain("/leads/60")
     expect(result.structuredContent).toEqual({ data: { id: 60, leads_list_id: null, leads_list_name: null } })
     expect(result.content[0]?.text).toContain('"id":60')
@@ -5185,7 +5311,9 @@ describe("Find-Companies next action follows the result", () => {
   it("keeps the found question when companies match", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(okJson({ data: [{ domain: "acme.com" }], meta: { results: 1, limit: 100, offset: 0 } })),
+      vi
+        .fn()
+        .mockResolvedValue(okJson({ data: [{ domain: "acme.com" }], meta: { results: 1, limit: 100, offset: 0 } })),
     )
 
     const result = await registeredTools.get("Find-Companies")!.handler({ query: "tech companies" })
@@ -5205,7 +5333,10 @@ describe("Find-Companies next action follows the result", () => {
   })
 
   it("says the results ran out when a later page is empty", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okJson({ data: [], meta: { results: 40, limit: 50, offset: 100 } })))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(okJson({ data: [], meta: { results: 40, limit: 50, offset: 100 } })),
+    )
 
     const result = await registeredTools.get("Find-Companies")!.handler({ query: "tech companies", offset: 100 })
 

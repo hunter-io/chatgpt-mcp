@@ -507,6 +507,22 @@ function mapHunterError(status: number, retryAfter: string | null, body: string)
       message: quotaExceededMessage(message),
     }
   }
+  // A tiered team has used the monthly Discover AI search budget it shares with
+  // the app (HUN-25329). Rails sends a 429 `discover_ai_limit_reached` with a
+  // Retry-After of up to a month, so the generic 429 branch below would invite a
+  // retry. It is not about credits, so it skips `quotaExceededMessage`. Rails'
+  // details name the renewal date.
+  if (status === 429 && parsedField === "discover_ai_limit_reached") {
+    const budget = parsedDetails
+      ? sanitizeUpstreamMessage(parsedDetails, 300)
+      : "Your team has used its monthly Discover AI search budget, which the Hunter app and the API share. It renews at the start of your next monthly period."
+    return {
+      code: "quota_exceeded",
+      retryable: false,
+      field: parsedField,
+      message: `${budget} Until then, searches by exact domain still work, and so does Discover in the Hunter app with its filters. Retrying a natural-language query will not help.`,
+    }
+  }
   // QUOTA_EXCEEDED_END
   // Api::Concerns::Validation answers 429 `restricted_account` for a team with no
   // usable subscription, a suspended or unpaid team, or a blocked user; it also
