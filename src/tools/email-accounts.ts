@@ -3,6 +3,19 @@ import { z } from "zod"
 import { callHunterApi, PRIVATE_READ_ANNOTATIONS, TOOL_NAMES } from "../helpers"
 import { buildResponseSchema, nullableBoolean, nullableString, paginationMetaSchema } from "../schemas/common"
 
+// The inbox-protection summary the `_email_account` partial emits, so both the
+// list and the single account carry it.
+const warmupSchema = z.object({
+  enabled: z.boolean(),
+  // EmailAccount::Warmup::Mailbox status enum (pending_oauth | in_progress |
+  // paused | active | finished; the has_one excludes finished), or null when
+  // the account has no live warmup mailbox. Typed as a plain string, not an
+  // enum, so a future status doesn't invalidate the whole response.
+  status: nullableString(),
+  // ISO 8601 date, or null when the mailbox has no end date (or none exists).
+  end_date: nullableString(),
+})
+
 // Per-item shape from app/app/views/api/email_accounts/_email_account.jbuilder.
 // Leaf is strict (no `.loose()`) so a jbuilder typo surfaces in vitest; the
 // envelope is loose via buildResponseSchema. `sending_status` is one of
@@ -19,6 +32,9 @@ const emailAccountSchema = z.object({
   sending_status: z.enum(["active", "paused", "warming"]),
   daily_limit: z.number().int(),
   provider: z.string(),
+  // The published leaf is closed, so a client that validates the output rejects an
+  // undeclared key. Optional so a worker deployed before the Rails field ships still validates.
+  warmup: warmupSchema.optional(),
 })
 
 // index.jbuilder emits `json.data @email_accounts do |email_account| ...`, so
@@ -58,17 +74,6 @@ const sendingScheduleSchema = z.object({
   end_time: nullableString(),
   // Falls back to "UTC" in Outreach::Settings#time_zone, so always a string.
   time_zone: z.string(),
-})
-
-const warmupSchema = z.object({
-  enabled: z.boolean(),
-  // EmailAccount::Warmup::Mailbox status enum (pending_oauth | in_progress |
-  // paused | finished; the has_one excludes finished), or null when the
-  // account has no live warmup mailbox. Typed as a plain string, not an enum,
-  // so a future status doesn't invalidate the whole response.
-  status: nullableString(),
-  // ISO 8601 date, or null when the mailbox has no end date (or none exists).
-  end_date: nullableString(),
 })
 
 const emailAccountDetailSchema = z.object({

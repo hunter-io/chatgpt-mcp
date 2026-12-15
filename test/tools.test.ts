@@ -4313,6 +4313,26 @@ describe("HUN-20344 audit: new-endpoint output schemas admit null for nullable j
     }
     expect(() => schema.parse(payload)).not.toThrow()
   })
+
+  // The published leaf is closed, so an undeclared key fails a client that validates the output.
+  it("List-Email-Accounts outputSchema declares the warmup summary, and takes an item without it", () => {
+    const tool = registeredTools.get("List-Email-Accounts")!
+    const schema = publishedOutputSchema(tool.outputSchema as Record<string, z.ZodTypeAny>)
+    const account = {
+      id: 1,
+      email: "ops@example.com",
+      first_name: "Alex",
+      last_name: "Doe",
+      sending_status: "warming",
+      daily_limit: 50,
+      provider: "gmail",
+    }
+    const warmup = { enabled: true, status: "in_progress", end_date: "2026-03-14" }
+    const parsed = schema.parse({ data: [{ ...account, warmup }, account] }) as { data: { warmup?: unknown }[] }
+    // Zod drops an undeclared key, so the summary survives only when the leaf declares it.
+    expect(parsed.data[0].warmup).toEqual(warmup)
+    expect(parsed.data[1].warmup).toBeUndefined()
+  })
 })
 
 // HUN-24022: same bug class as the HUN-20344 audit above, on older tools. Each
@@ -4575,9 +4595,9 @@ describe("HUN-23709: server version and instructions", () => {
     registerAllTools()
   })
 
-  it("announces version 4.0.8", () => {
+  it("announces version 4.0.9", () => {
     const [info] = serverConstructorArgs[0] as [{ name: string; version: string }]
-    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.0.8" })
+    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.0.9" })
   })
 
   it("instructions say person emails are not available and point to hunter.io", () => {
