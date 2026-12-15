@@ -8501,7 +8501,7 @@ function je({ logo: e }) {
 	});
 }
 function Me({ company: e }) {
-	let t = e.organization || e.domain || "Unknown Company", n = e.emails_count?.total ?? 0, r = n > 0 ? `${n.toLocaleString()} email${n === 1 ? " address" : " addresses"}` : null, i = e.domain ? `https://company-logo.hunter.io/${e.domain}` : void 0, [a, o] = (0, y.useState)(!1), [s, c] = (0, y.useState)(!!e.already_saved);
+	let t = e.organization || e.domain || "Unknown Company", n = e.emails_count?.total ?? 0, r = n > 0 ? `${n.toLocaleString()} email${n === 1 ? " address" : " addresses"}` : null, i = e.domain ? `https://logos.hunter.io/${e.domain}` : void 0, [a, o] = (0, y.useState)(!1), [s, c] = (0, y.useState)(!!e.already_saved);
 	async function l() {
 		if (a || s || !e.domain) return;
 		let t = window.openai;
@@ -8617,7 +8617,7 @@ function Pe() {
 	}, []);
 	let i = e.toolOutput, a = Array.isArray(i?.data) ? i.data : Array.isArray(i) ? i : [], o = i?.meta?.results ?? a.length, s = i?.meta?.permalink;
 	if ((0, y.useEffect)(() => {
-		let e = a.slice(5, 15).filter((e) => !!e.domain).map((e) => `https://company-logo.hunter.io/${e.domain}`);
+		let e = a.slice(5, 15).filter((e) => !!e.domain).map((e) => `https://logos.hunter.io/${e.domain}`);
 		(async () => {
 			let t = [];
 			for (let n of e) {

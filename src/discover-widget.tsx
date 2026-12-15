@@ -72,7 +72,7 @@ function CompanyListItem({ company }: { company: DiscoverCompany }) {
     emailCount > 0 ? `${emailCount.toLocaleString()} email${emailCount === 1 ? " address" : " addresses"}` : null
 
   // Construct logo URL from domain (logo is always constructed from domain)
-  const logoUrl = company.domain ? `https://company-logo.hunter.io/${company.domain}` : undefined
+  const logoUrl = company.domain ? `https://logos.hunter.io/${company.domain}` : undefined
 
   const [isSaving, setIsSaving] = useState(false)
   const [isSaved, setIsSaved] = useState(Boolean(company.already_saved))
@@ -211,7 +211,7 @@ function DiscoverWidget() {
     const companiesToCheck = companies.slice(5, 15) // Skip first 5, check next 10
     const logoUrls = companiesToCheck
       .filter((company) => !!company.domain)
-      .map((company) => `https://company-logo.hunter.io/${company.domain}`)
+      .map((company) => `https://logos.hunter.io/${company.domain}`)
 
     const checkLogos = async () => {
       const validLogos: string[] = []
