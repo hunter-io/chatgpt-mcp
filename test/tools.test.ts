@@ -82,7 +82,7 @@ function registerAllTools() {
 // (the not-found `{ error }` shape) that a schema-validating client rejects.
 const publishedOutputSchema = (shape: Record<string, z.ZodTypeAny>) => z.object(shape).strict()
 
-// All 93 chatgpt-mcp tools — kept in sync with TOOL_NAMES via the dedicated
+// All 101 chatgpt-mcp tools — kept in sync with TOOL_NAMES via the dedicated
 // "all TOOL_NAMES are registered" assertion below.
 // The ChatGPT app ships no tool that returns a person or an email address, and
 // no API-key tool (they refuse OAuth tokens). remote-mcp keeps all of them.
@@ -185,6 +185,8 @@ const ALL_TOOL_NAMES = [
   "Bulk-Copy-Companies",
   "Bulk-Delete-Companies",
   "Count-Company-Emails",
+  // Email-Verifier for a list of addresses (HUN-26385)
+  "Verify-Emails",
   "List-Saved-Searches",
   "Get-Saved-Search",
   "Create-Saved-Search",
@@ -301,6 +303,7 @@ describe("tool annotations (HUN-20170 submission-aligned matrix)", () => {
   // `toMatchObject` so additional fields (title) don't break the assertion.
   const billableLookupToolTitles: ReadonlyArray<readonly [string, string]> = [
     ["Email-Verifier", "Verify Email"],
+    ["Verify-Emails", "Verify Emails"],
     ["Company-Enrichment", "Enrich Company"],
   ]
 
@@ -4595,9 +4598,9 @@ describe("HUN-23709: server version and instructions", () => {
     registerAllTools()
   })
 
-  it("announces version 4.0.9", () => {
+  it("announces version 4.1.0", () => {
     const [info] = serverConstructorArgs[0] as [{ name: string; version: string }]
-    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.0.9" })
+    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.1.0" })
   })
 
   it("instructions say person emails are not available and point to hunter.io", () => {

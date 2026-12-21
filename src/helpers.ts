@@ -361,6 +361,8 @@ interface GetOptions {
   baseUrl: string
   params?: FormParams
   signal?: AbortSignal
+  // Gets the headers of every response Hunter sends, for X-Credits-Used.
+  onHeaders?: (headers: Headers) => void
 }
 
 interface MutateOptions {
@@ -825,6 +827,8 @@ export async function callHunterApi(options: CallOptions): Promise<McpTextResult
       }
     }
   }
+
+  if (isGet && options.onHeaders && response.headers) options.onHeaders(response.headers)
 
   if (!response.ok) {
     let errorText: string

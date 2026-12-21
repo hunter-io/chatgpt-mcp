@@ -95,3 +95,32 @@ describe("briefing tools structured output", () => {
     expect(result.structuredContent).toHaveProperty("nextAction")
   })
 })
+
+// HUN-26385: rows with Hunter statuses, reasons and errors, plus the credits Hunter reports.
+describe("Verify-Emails structured output", () => {
+  it("validates against the published schema", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const email = new URL(url).searchParams.get("email")
+        if (email === "down@acme.com") return Promise.resolve(new Response("Internal error", { status: 500 }))
+        const body = { data: { email, status: "valid", score: 97, accept_all: false, sources: [] } }
+        return Promise.resolve(
+          new Response(JSON.stringify(body), { headers: { "X-Credits-Used": "0.5", "X-Credits-Unit": "credit" } }),
+        )
+      }),
+    )
+    const client = await connectClient()
+
+    const result = await client.callTool({
+      name: "Verify-Emails",
+      arguments: { emails: ["ann@acme.com", "down@acme.com", "not-an-email"] },
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({
+      meta: { by_status: { valid: 1, not_verified: 2 }, by_reason: { error: 1, invalid_input: 1 } },
+      credits: { used: 0.5, unit: "credit" },
+    })
+  })
+})

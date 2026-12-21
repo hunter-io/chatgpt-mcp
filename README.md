@@ -65,7 +65,7 @@ Try: "Find fintech companies in France with 50 to 200 employees."
 
 ### Contact data
 
-Check whether an email address is deliverable, and count the email addresses Hunter has for a domain.
+Check whether email addresses are deliverable, one at a time or up to 50 in one call, and count the email addresses Hunter has for a domain.
 
 Try: "How many email addresses does Hunter have for notion.com?"
 
@@ -73,6 +73,7 @@ Try: "How many email addresses does Hunter have for notion.com?"
 |---|---|---|---|
 | `Email-Count` | Email Count | Free | Reads |
 | `Email-Verifier` | Verify Email | 0.5 credit | Paid, saves leads |
+| `Verify-Emails` | Verify Emails | 0.5 credit per address | Paid, saves leads |
 
 ### Enrichment
 
@@ -303,6 +304,7 @@ The Hunter app uses the same credits as the Hunter web app and API. The Free pla
 |---|---|---|---|
 | `Company-Enrichment` | 0.2 credit, with at least 1 credit left to start | 1 search | Data is found |
 | `Email-Verifier` | 0.5 credit | 1 verification | The result is valid, invalid or accept_all |
+| `Verify-Emails` | 0.5 credit per address | 1 verification per address | The result is valid, invalid or accept_all |
 
 Every other tool is free.
 

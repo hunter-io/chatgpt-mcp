@@ -600,6 +600,12 @@
       "title": null,
       "readOnlyHint": false,
       "destructiveHint": true
+    },
+    {
+      "name": "Verify-Emails",
+      "title": "Verify Emails",
+      "readOnlyHint": false,
+      "destructiveHint": false
     }
   ]
 }

@@ -145,7 +145,7 @@ import { registerLeadOrganizationTools } from "./tools/lead-organization"
 import { registerLeadTools } from "./tools/leads"
 import { registerLeadsListTools } from "./tools/leads-lists"
 import { registerMessageTemplateTools } from "./tools/message-templates"
-import { registerSearchTools } from "./tools/search"
+import { VERIFY_EMAILS, registerSearchTools } from "./tools/search"
 import { registerSequenceTools } from "./tools/sequences"
 
 // The ChatGPT app returns no email address (HUN-23709). `/companies/find` renders
@@ -182,7 +182,7 @@ export const MAX_REQUEST_BODY_BYTES = 512 * 1024
 // stays last and unchanged, so a host line can follow it.
 export const SERVER_INSTRUCTIONS = desc`Hunter is an outbound platform: it finds companies, verifies email addresses, and sends cold email with Sequences. Never guess an email address: show only ones the user or a tool gave in this conversation, and never build or verify one from a pattern. Never rank, score or judge people, or rate their ability, performance or character; filtering by role, seniority or location is fine. Only verifying and enriching spend credits, and only when they return data.
 
-Find leads with ${TOOL_NAMES.discover}, ${TOOL_NAMES.findSimilarCompanies} and ${TOOL_NAMES.emailCount}. Verify with ${TOOL_NAMES.emailVerifier}, enrich companies with ${TOOL_NAMES.companyEnrichment}, save leads and companies to lists, and push leads to a CRM (${TOOL_NAMES.pushLeadsToCrm}). Reach out with Sequences from the user's connected Gmail or Outlook address.
+Find leads with ${TOOL_NAMES.discover}, ${TOOL_NAMES.findSimilarCompanies} and ${TOOL_NAMES.emailCount}. Verify with ${TOOL_NAMES.emailVerifier}, or ${VERIFY_EMAILS} for a list of addresses, enrich companies with ${TOOL_NAMES.companyEnrichment}, save leads and companies to lists, and push leads to a CRM (${TOOL_NAMES.pushLeadsToCrm}). Reach out with Sequences from the user's connected Gmail or Outlook address.
 
 Each tool's description gives its cost. Call ${TOOL_NAMES.getUsage} only when the user asks or before a large batch.
 
@@ -209,8 +209,8 @@ export function createServer(apiKey: string, baseUrl: string): McpServer {
       // List-Company-List-Companies (HUN-25417); 4.0.7 publishes lead_tags on Get-Lead and
       // List-Leads and says what List-Leads meta.total is (HUN-25342, HUN-25423); 4.0.8 publishes
       // pause_reason and paused_at on Get-Sequence and List-Sequences (HUN-25429); 4.0.9 publishes
-      // the warmup summary on List-Email-Accounts.
-      version: "4.0.9",
+      // the warmup summary on List-Email-Accounts; 4.1.0 adds Verify-Emails (HUN-26385).
+      version: "4.1.0",
     },
     {
       maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,

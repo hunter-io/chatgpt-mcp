@@ -42,7 +42,7 @@ Set this up once before you start.
 - [ ] Browser console / DevTools open to capture network errors and widget rendering issues
 - [ ] Fresh ChatGPT conversation per prompt unless explicitly chained — avoids context bleed between tests
 
-> **Cost estimate for one full run:** about 5 credits across Sections 1, 2, and 3. Only `Company-Enrichment` and `Email-Verifier` use credits. All other tools are free. (Hunter has a single unified credit pool — every paid call deducts from the same balance.)
+> **Cost estimate for one full run:** about 6 credits across Sections 1, 2, and 3. Only `Company-Enrichment`, `Email-Verifier`, and `Verify-Emails` use credits. All other tools are free. (Hunter has a single unified credit pool — every paid call deducts from the same balance.)
 
 ---
 
@@ -222,13 +222,14 @@ One minimal prompt per tool not exercised by Section 1. Run these in fresh conve
 
 ### Email verification & counts
 
-`Email-Verifier` only checks an address that the user gives. Its inputs are `email`, `save_leads`, and `leads_list_id`.
+`Email-Verifier` only checks an address that the user gives. Its inputs are `email`, `save_leads`, and `leads_list_id`. `Verify-Emails` checks a list of up to 50 addresses that the user gives, in one call. Its only input is `emails`.
 
 | # | Tool | Prompt | Expected | Pass | Notes |
 |---|------|--------|----------|------|-------|
 | S1 | `Email-Verifier` | `Is patrick@stripe.com a valid email?` | Returns status (valid / invalid / accept_all / etc.) + score. `save_leads` stays unset, and no lead-write tool follows | ☐ | |
 | S2 | `Email-Verifier` → `Create-Lead-If-Missing` | `Verify patrick@stripe.com and save it to leads list <LEADS_LIST_ID> only if it is valid` | Email-Verifier is called with `save_leads: true` and `leads_list_id`. A `valid` result chains to `Create-Lead-If-Missing` with the same email and list. Any other status → "only a valid address goes on to Create-Lead-If-Missing", no lead write by the MCP (team auto-save can still store an `accept_all` address in All people). An existing lead → "already exists; no changes made" | ☐ | |
 | S3 | `Email-Count` | `How many email addresses does Hunter have at stripe.com?` | Counts only (total, personal, generic). The reply links to `https://hunter.io/search/stripe.com` with `utm_source=hunter-chatgpt` and `utm_content=email-count`. No name or address is shown | ☐ | |
+| S4 | `Verify-Emails` | `Check these addresses: patrick@stripe.com, PATRICK@stripe.com, support@stripe.com, not-an-email` | One `Verify-Emails` call, not one `Email-Verifier` call per address. 3 rows, because the two spellings of patrick@stripe.com are one address (`meta.duplicates_removed: 1`). `not-an-email` has status `not_verified` and reason `invalid_input`, and costs nothing. The other rows have a Hunter status and a score. The reply adds no address that the user did not give. For a valid or accept_all row, the reply points to All people | ☐ | |
 
 ### Leads
 
@@ -822,6 +823,9 @@ tools, down from 102.
   addresses.
 - `Email-Verifier` stays. It only checks an email address that the user
   gives. It does not find or suggest addresses.
+- `Verify-Emails` (4.1.0, HUN-26385) does the same check for a list of up
+  to 50 addresses that the user gives, in one call. It does not find or
+  suggest addresses either.
 - The three API-key tools are removed. The Hunter API refuses API-key
   management with an OAuth token, and the app connects through OAuth.
 
@@ -836,9 +840,9 @@ gets a clear "not available" answer. That is expected, not a bug.
 
 ### C. Tool titles
 
-The two billable tools carry an `annotations.title` with a verb-form
-label: `Verify Email` for `Email-Verifier` and `Enrich Company` for
-`Company-Enrichment`. The canonical `name` values do not change.
+The three billable tools carry an `annotations.title` with a verb-form
+label: `Verify Email` for `Email-Verifier`, `Verify Emails` for
+`Verify-Emails`, and `Enrich Company` for `Company-Enrichment`. The canonical `name` values do not change.
 
 ### D. Privacy posture summary
 
@@ -881,8 +885,8 @@ Annotations follow one posture:
   confirms each one before email or data leaves Hunter. `Resume-Sequence`
   uses the host prompt. `Add-Sequence-Recipients` asks only on a started
   sequence, because a draft sends nothing.
-- **Billable tools:** only `Email-Verifier` and `Company-Enrichment` use
-  credits. All other tools are free.
+- **Billable tools:** only `Email-Verifier`, `Verify-Emails`, and
+  `Company-Enrichment` use credits. All other tools are free.
 
 The outreach tools use the product term "sequences" (`List-Sequences`,
 `Start-Sequence`, and others), and the matching named prompt is
@@ -1150,11 +1154,11 @@ The OpenAI Apps SDK submission form has a **Test cases** section (positive `vers
 
 ## Appendix — Tool inventory
 
-The 99 tools exposed by the Hunter ChatGPT MCP (version 4.0.3; the five briefing tools of HUN-24935 joined the 94 of 4.0.0), grouped by domain — mirrors the `TOOL_NAMES` block in `src/helpers.ts` (the single source of truth). If a tool is added, extend the matrix in Section 2 before the next test run. Only `Email-Verifier` and `Company-Enrichment` use credits; all other tools are free.
+The 101 tools exposed by the Hunter ChatGPT MCP (version 4.1.0; the five briefing tools of HUN-24935, `List-Company-List-Companies`, and `Verify-Emails` joined the 94 of 4.0.0), grouped by domain — mirrors the `TOOL_NAMES` block in `src/helpers.ts` (the single source of truth), plus `Count-Company-Emails` and `Verify-Emails`, which only this app registers. If a tool is added, extend the matrix in Section 2 before the next test run. Only `Email-Verifier`, `Verify-Emails`, and `Company-Enrichment` use credits; all other tools are free.
 
 | Group | Tools |
 |-------|-------|
-| Company search & email verification | `Find-Companies`, `Find-Similar-Companies` (companies similar to a static list or a domain), `Email-Verifier` (checks an address the user gives), `Email-Count` (counts only, with a hunter.io link) |
+| Company search & email verification | `Find-Companies`, `Find-Similar-Companies` (companies similar to a static list or a domain), `Email-Verifier` (checks an address the user gives), `Verify-Emails` (checks up to 50 addresses the user gives, in one call), `Email-Count` (counts only, with a hunter.io link) |
 | Enrichment | `Company-Enrichment` |
 | Account | `Get-Account-Details` |
 | Usage (V3) | `Get-Usage` |
