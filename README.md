@@ -315,6 +315,7 @@ Every other tool is free.
 - **ChatGPT finds no MCP server.** If you added Hunter by hand with a URL, the URL is usually a hunter.io page address, such as `https://hunter.io/api-documentation`. Remove that entry. Then install the Hunter app from the ChatGPT apps directory.
 - **Hunter does not answer.** Start a new chat. Type `@Hunter` before your request, and make sure that Hunter shows under the chat box.
 - **The results come from the wrong Hunter account.** Disconnect the app. Then connect it again and sign in with the correct account.
+- **ChatGPT says that you are not signed in to Hunter.** Use the sign-in prompt that ChatGPT shows. If ChatGPT shows no prompt, disconnect the app. Then connect it again and sign in.
 
 ## Links
 

@@ -4598,9 +4598,9 @@ describe("HUN-23709: server version and instructions", () => {
     registerAllTools()
   })
 
-  it("announces version 4.1.0", () => {
+  it("announces version 4.1.1", () => {
     const [info] = serverConstructorArgs[0] as [{ name: string; version: string }]
-    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.1.0" })
+    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.1.1" })
   })
 
   it("instructions say person emails are not available and point to hunter.io", () => {

@@ -535,6 +535,7 @@ How many Hunter credits do I have?
 ```
 
 - [ ] ChatGPT prompts to reconnect / re-auth, with a clear message
+- [ ] No answer tells the user to send an API key (HUN-26431)
 - [ ] After reconnecting, the same prompt succeeds
 
 **Result/notes:** `<!-- fill in -->`

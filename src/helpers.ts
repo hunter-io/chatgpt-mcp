@@ -709,7 +709,7 @@ function stripInjectedFieldsInner(value: unknown, path: string): unknown {
   return out
 }
 
-function hunterErrorResult(error: HunterError): McpTextResult {
+export function hunterErrorResult(error: HunterError): McpTextResult {
   return {
     // `audience: ["user"]` so hosts route human-readable error narration
     // distinct from the typed envelope in structuredContent.error

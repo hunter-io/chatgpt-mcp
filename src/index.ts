@@ -23,6 +23,7 @@ import { withClientUserAgent } from "./client-context"
 import { withCodexFullServerHint } from "./codex-hint"
 import { buildResponseSchema, nullableString, nullish, paginationMetaSchema } from "./schemas/common"
 import { stripDialectOnSend } from "./schema-dialect"
+import { PRODUCTION_RESOURCE_METADATA_URL, requireSignIn } from "./tool-auth"
 import { scopeToolHandlers } from "./tool-context"
 
 // ─── Widget tool output schemas ──────────────────────────────────────────────
@@ -192,7 +193,11 @@ Use Hunter's names: Sequences (not campaigns), and the labels Valid, Accept all,
 
 This app cannot find new person email addresses in ChatGPT. Addresses already saved in the user's Hunter account stay available through the lead and sequence tools. When the user asks for a person's email address that is not saved in Hunter, do not give or invent an address. Say that it is not available in ChatGPT, and give this link: ${hunterLink("/", "instructions")}.`
 
-export function createServer(apiKey: string, baseUrl: string): McpServer {
+export function createServer(
+  apiKey: string,
+  baseUrl: string,
+  resourceMetadataUrl = PRODUCTION_RESOURCE_METADATA_URL,
+): McpServer {
   const server = new McpServer(
     {
       name: "Hunter ChatGPT",
@@ -209,8 +214,10 @@ export function createServer(apiKey: string, baseUrl: string): McpServer {
       // List-Company-List-Companies (HUN-25417); 4.0.7 publishes lead_tags on Get-Lead and
       // List-Leads and says what List-Leads meta.total is (HUN-25342, HUN-25423); 4.0.8 publishes
       // pause_reason and paused_at on Get-Sequence and List-Sequences (HUN-25429); 4.0.9 publishes
-      // the warmup summary on List-Email-Accounts; 4.1.0 adds Verify-Emails (HUN-26385).
-      version: "4.1.0",
+      // the warmup summary on List-Email-Accounts; 4.1.0 adds Verify-Emails (HUN-26385); 4.1.1
+      // declares the OAuth scheme on every tool and answers a call with no token with the
+      // sign-in challenge (HUN-26431).
+      version: "4.1.1",
     },
     {
       maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,
@@ -218,6 +225,7 @@ export function createServer(apiKey: string, baseUrl: string): McpServer {
     },
   )
   scopeToolHandlers(server)
+  requireSignIn(server, { signedIn: apiKey !== "", resourceMetadataUrl })
 
   // --- ChatGPT widget resources ---
   server.registerResource("company-widget", "ui://widget/company-widget.html", {}, async () => ({
@@ -484,12 +492,8 @@ function corsHeadersFor(request: Request): Record<string, string> {
 function extractApiKey(request: Request): string | null {
   const explicit = request.headers.get("x-api-key")
   if (explicit) return explicit
-  const authHeader = request.headers.get("authorization")
-  if (authHeader?.startsWith("Bearer ")) {
-    const token = authHeader.split(/\s+/)[1] ?? ""
-    if (token) return token
-  }
-  return null
+  // The scheme name is case-insensitive (RFC 9110): `bearer <token>` is a token too.
+  return /^Bearer\s+(\S+)/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? null
 }
 
 function addCorsHeaders(response: Response, request: Request): Response {
@@ -602,14 +606,16 @@ const handler = {
       const apiKey = extractApiKey(request)
 
       const baseUrl = url.hostname === "localhost" ? BASE_API_URL_DEVELOPMENT : BASE_API_URL_PRODUCTION
+      const resourceMetadataUrl = `${url.origin}/.well-known/oauth-protected-resource`
 
       // Validate on every request rather than caching — intentional security
       // posture. The old DO model validated once per session, but that enabled
       // the session-hijack class of bug this PR fixes. The extra 50-200ms RTT
       // per request is the accepted trade-off for statelessness.
       // When no key is present, allow through: ChatGPT calls tools/list for
-      // discovery before the user has authenticated via OAuth. Actual tool calls
-      // still fail at the Hunter backend (empty Bearer → 401).
+      // discovery before the user has authenticated via OAuth. A tool call with
+      // no key never reaches the Hunter backend: `requireSignIn` answers it with
+      // the sign-in challenge (HUN-26431).
       if (apiKey) {
         try {
           const accountResponse = await fetch(`${baseUrl}/account`, {
@@ -621,7 +627,7 @@ const handler = {
               status: 401,
               headers: {
                 ...corsHeadersFor(request),
-                "WWW-Authenticate": `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource"`,
+                "WWW-Authenticate": `Bearer resource_metadata="${resourceMetadataUrl}"`,
               },
             })
           }
@@ -655,7 +661,7 @@ const handler = {
       // `X-MCP-USER-AGENT`. The wrap has to enclose `handleRequest`, since that is
       // what dispatches the tool call. See client-context.ts.
       return await withClientUserAgent(request.headers.get("user-agent"), async () => {
-        const server = createServer(apiKey || "", baseUrl)
+        const server = createServer(apiKey || "", baseUrl, resourceMetadataUrl)
         const transport = new WebStandardStreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
           maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
