@@ -1199,7 +1199,9 @@ export const EXTERNAL_SIDE_EFFECT_ANNOTATIONS = {
 //   PRIVATE_READ_ANNOTATIONS         → private-workspace reads (Get-Account-Details,
 //                                       List/Get-Lead, Lead-Exists, lists, attributes,
 //                                       sequences reads)
-//   BILLABLE_LOOKUP_ANNOTATIONS      → paid lookups (Email-Verifier, Company-Enrichment)
+//   BILLABLE_LOOKUP_ANNOTATIONS      → paid lookup (Company-Enrichment)
+//   BILLABLE_DESTRUCTIVE_ANNOTATIONS → paid lookups that can change a saved lead
+//                                       (Email-Verifier, Verify-Emails)
 //   PRIVATE_WRITE_ANNOTATIONS        → private-workspace writes (Create-Lead,
 //                                       Create-Lead-If-Missing, Save-Company, Create lists &
 //                                       attributes; Pause-Sequence — HUN-20797)
@@ -1231,6 +1233,18 @@ export const PRIVATE_READ_ANNOTATIONS = {
 export const BILLABLE_LOOKUP_ANNOTATIONS = {
   readOnlyHint: false,
   destructiveHint: false,
+  openWorldHint: true,
+} as const
+
+/**
+ * Email-Verifier and Verify-Emails. On a team with automatic lead saving, a
+ * result overwrites the verification status of an existing lead, and an invalid
+ * result cancels that lead's unsent Sequence emails. OpenAI's MCP scan held both
+ * tools with `destructiveHint: false` (2026-10-29 and 2026-12-22).
+ */
+export const BILLABLE_DESTRUCTIVE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
   openWorldHint: true,
 } as const
 

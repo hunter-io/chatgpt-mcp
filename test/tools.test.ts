@@ -294,8 +294,11 @@ describe("tool annotations (HUN-20170 submission-aligned matrix)", () => {
     })
   })
 
-  // BILLABLE_LOOKUP: paid lookups that consume credits. State change without
+  // BILLABLE_LOOKUP: a paid lookup that consumes credits. State change without
   // irreversible side effect. readOnly=false, destructive=false, openWorld=true.
+  // BILLABLE_DESTRUCTIVE: the two verifier tools. A result can overwrite the
+  // status of a saved lead and cancel its unsent Sequence emails, so
+  // destructive=true. OpenAI's scan held both tools with destructive=false.
   //
   // Per HUN-20170-v3 Phase 2.3, each billable-lookup tool also carries a verb-
   // form `annotations.title` for human-readable dashboard display while keeping
@@ -307,10 +310,18 @@ describe("tool annotations (HUN-20170 submission-aligned matrix)", () => {
     ["Company-Enrichment", "Enrich Company"],
   ]
 
-  it.each(billableLookupToolTitles.map(([name]) => name))("tool '%s' has billable-lookup annotations", (name) => {
-    const tool = registeredTools.get(name)
+  it("tool 'Company-Enrichment' has billable-lookup annotations", () => {
+    const tool = registeredTools.get("Company-Enrichment")
     expect(tool).toBeDefined()
     expect(tool!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, openWorldHint: true })
+  })
+
+  it.each(["Email-Verifier", "Verify-Emails"])("tool '%s' has billable-destructive annotations", (name) => {
+    const tool = registeredTools.get(name)
+    expect(tool).toBeDefined()
+    expect(tool!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true })
+    // The hint is only true while the description states the change it stands for.
+    expect(tool!.description).toContain("cancels the lead's unsent Sequence emails")
   })
 
   it.each(billableLookupToolTitles)(
@@ -836,6 +847,14 @@ describe("HUN-20170: Create-Lead-If-Missing", () => {
   beforeEach(async () => {
     registeredTools.clear()
     registerAllTools()
+  })
+
+  // OpenAI's scan (2026-12-22) held the tool: the shared field text promised a
+  // change that this tool never makes.
+  it("does not say that it clears company_type on an existing lead", () => {
+    const text = (name: string) => (registeredTools.get(name)!.inputSchema.company_type as z.ZodType).description
+    expect(text("Create-Lead-If-Missing")).toBe("Type of company. Leave it out if you are not sure.")
+    expect(text("Update-Lead")).toContain("An empty string clears it on an existing lead.")
   })
 
   it("(a) creates a new lead when email doesn't exist", async () => {
@@ -4598,9 +4617,9 @@ describe("HUN-23709: server version and instructions", () => {
     registerAllTools()
   })
 
-  it("announces version 4.1.1", () => {
+  it("announces version 4.1.2", () => {
     const [info] = serverConstructorArgs[0] as [{ name: string; version: string }]
-    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.1.1" })
+    expect(info).toEqual({ name: "Hunter ChatGPT", version: "4.1.2" })
   })
 
   it("instructions say person emails are not available and point to hunter.io", () => {

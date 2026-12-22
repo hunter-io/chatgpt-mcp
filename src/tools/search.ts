@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import {
   AUTO_SAVE_CONDITION,
-  BILLABLE_LOOKUP_ANNOTATIONS,
+  BILLABLE_DESTRUCTIVE_ANNOTATIONS,
   READ_ONLY_PUBLIC_ANNOTATIONS,
   TOOL_NAMES,
   buildNextAction,
@@ -380,7 +380,7 @@ export function registerSearchTools(server: McpServer, apiKey: string, baseUrl: 
           ),
       },
       outputSchema: emailVerifierOutputSchema.shape,
-      annotations: { ...BILLABLE_LOOKUP_ANNOTATIONS, title: "Verify Email" },
+      annotations: { ...BILLABLE_DESTRUCTIVE_ANNOTATIONS, title: "Verify Email" },
     },
     async ({ email, save_leads, leads_list_id }) => {
       const result = verifierNoAnswerAsUnknown(
@@ -455,7 +455,7 @@ export function registerSearchTools(server: McpServer, apiKey: string, baseUrl: 
           ),
       },
       outputSchema: verifyEmailsOutputSchema.shape,
-      annotations: { ...BILLABLE_LOOKUP_ANNOTATIONS, title: "Verify Emails" },
+      annotations: { ...BILLABLE_DESTRUCTIVE_ANNOTATIONS, title: "Verify Emails" },
     },
     async ({ emails }) => {
       const addresses = distinctAddresses(emails)

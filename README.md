@@ -43,7 +43,6 @@ The Data column says what a tool does:
 
 - **Reads**: changes nothing in your account.
 - **Paid lookup**: looks data up for credits and saves nothing.
-- **Paid, saves leads**: looks data up for credits. If the team has automatic lead saving (on by default, off on Data Platform plans), it also saves the result as a lead.
 - **Writes**: changes your account.
 - **Irreversible**: makes a change that cannot be undone, such as deleting data, sending emails, or pushing leads to a CRM.
 
@@ -72,8 +71,8 @@ Try: "How many email addresses does Hunter have for notion.com?"
 | Tool | Title | Credits | Data |
 |---|---|---|---|
 | `Email-Count` | Email Count | Free | Reads |
-| `Email-Verifier` | Verify Email | 0.5 credit | Paid, saves leads |
-| `Verify-Emails` | Verify Emails | 0.5 credit per address | Paid, saves leads |
+| `Email-Verifier` | Verify Email | 0.5 credit | Irreversible |
+| `Verify-Emails` | Verify Emails | 0.5 credit per address | Irreversible |
 
 ### Enrichment
 

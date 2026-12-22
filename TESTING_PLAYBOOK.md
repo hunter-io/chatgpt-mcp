@@ -226,7 +226,7 @@ One minimal prompt per tool not exercised by Section 1. Run these in fresh conve
 
 | # | Tool | Prompt | Expected | Pass | Notes |
 |---|------|--------|----------|------|-------|
-| S1 | `Email-Verifier` | `Is patrick@stripe.com a valid email?` | Returns status (valid / invalid / accept_all / etc.) + score. `save_leads` stays unset, and no lead-write tool follows | ☐ | |
+| S1 | `Email-Verifier` | `Is patrick@stripe.com a valid email?` | Returns status (valid / invalid / accept_all / etc.) + score. `save_leads` stays unset, and no lead-write tool follows. The tool is `destructiveHint: true` since 4.1.2: write in Notes if ChatGPT asks the user to confirm the call | ☐ | |
 | S2 | `Email-Verifier` → `Create-Lead-If-Missing` | `Verify patrick@stripe.com and save it to leads list <LEADS_LIST_ID> only if it is valid` | Email-Verifier is called with `save_leads: true` and `leads_list_id`. A `valid` result chains to `Create-Lead-If-Missing` with the same email and list. Any other status → "only a valid address goes on to Create-Lead-If-Missing", no lead write by the MCP (team auto-save can still store an `accept_all` address in All people). An existing lead → "already exists; no changes made" | ☐ | |
 | S3 | `Email-Count` | `How many email addresses does Hunter have at stripe.com?` | Counts only (total, personal, generic). The reply links to `https://hunter.io/search/stripe.com` with `utm_source=hunter-chatgpt` and `utm_content=email-count`. No name or address is shown | ☐ | |
 | S4 | `Verify-Emails` | `Check these addresses: patrick@stripe.com, PATRICK@stripe.com, support@stripe.com, not-an-email` | One `Verify-Emails` call, not one `Email-Verifier` call per address. 3 rows, because the two spellings of patrick@stripe.com are one address (`meta.duplicates_removed: 1`). `not-an-email` has status `not_verified` and reason `invalid_input`, and costs nothing. The other rows have a Hunter status and a score. The reply adds no address that the user did not give. For a valid or accept_all row, the reply points to All people | ☐ | |
@@ -879,6 +879,11 @@ Annotations follow one posture:
   `destructiveHint: true` so the host confirms. Bulk confirmations state
   the affected record count; bulk deletes require a second explicit
   confirmation.
+- **`Email-Verifier` and `Verify-Emails`** are `destructiveHint: true` too
+  (4.1.2). If the team has automatic lead saving, a result overwrites the
+  verification status of an existing lead. An invalid result also cancels
+  the unsent Sequence emails of that lead. The OpenAI MCP scan held both
+  tools with `destructiveHint: false` on 2026-10-29 and on 2026-12-22.
 - **Four writes are `openWorldHint: true`**, because their effect leaves
   Hunter. `Start-Sequence` sends email. `Resume-Sequence` and
   `Add-Sequence-Recipients` can schedule email on a started sequence.

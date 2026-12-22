@@ -216,8 +216,9 @@ export function createServer(
       // pause_reason and paused_at on Get-Sequence and List-Sequences (HUN-25429); 4.0.9 publishes
       // the warmup summary on List-Email-Accounts; 4.1.0 adds Verify-Emails (HUN-26385); 4.1.1
       // declares the OAuth scheme on every tool and answers a call with no token with the
-      // sign-in challenge (HUN-26431).
-      version: "4.1.1",
+      // sign-in challenge (HUN-26431); 4.1.2 marks Email-Verifier and Verify-Emails as
+      // destructive, because OpenAI's scan held both.
+      version: "4.1.2",
     },
     {
       maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,

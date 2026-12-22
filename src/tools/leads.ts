@@ -441,9 +441,11 @@ export function registerLeadTools(server: McpServer, apiKey: string, baseUrl: st
   server.registerTool(
     TOOL_NAMES.createLeadIfMissing,
     {
-      description: desc`Use this when the user wants to save a verified contact as a new lead without modifying any existing lead. If a lead with the email already exists, returns it with \`alreadyExisted: true\` and never applies the supplied values to it; otherwise creates the lead with the supplied fields. Custom attribute values apply only when this tool creates the lead. An existing lead in no list (for example, one the team's automatic lead saving stored when ${TOOL_NAMES.emailVerifier} ran) is added to \`leads_list_id\` when you pass one, and Hunter can then refresh its fields from Hunter's own data, as for any lead saved in Hunter. A lead already in a list is never moved, added to another list, or changed. Use ${TOOL_NAMES.upsertLead} instead when the user explicitly wants to overwrite an existing lead. Free (no credits).`,
+      description: desc`Use this when the user wants to save a verified contact as a new lead without overwriting an existing lead. If a lead with the email already exists, returns it with \`alreadyExisted: true\` and never applies the supplied values to it; otherwise creates the lead with the supplied fields. Custom attribute values apply only when this tool creates the lead. An existing lead in no list (for example, one the team's automatic lead saving stored when ${TOOL_NAMES.emailVerifier} ran) is added to \`leads_list_id\` when you pass one, and Hunter can then refresh its fields from Hunter's own data, as for any lead saved in Hunter. A lead already in a list is never moved, added to another list, or changed. Use ${TOOL_NAMES.upsertLead} instead when the user explicitly wants to overwrite an existing lead. Free (no credits).`,
       inputSchema: {
         ...leadFieldsSchema,
+        // The shared text says that "" clears the value on an existing lead. This tool never does that.
+        company_type: leadFieldsSchema.company_type.describe("Type of company. Leave it out if you are not sure."),
         email: z.string().email().max(254).describe("Email address of the contact to save"),
       },
       outputSchema: createLeadIfMissingOutputSchema.shape,

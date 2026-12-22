@@ -221,7 +221,7 @@
       "name": "Email-Verifier",
       "title": "Verify Email",
       "readOnlyHint": false,
-      "destructiveHint": false
+      "destructiveHint": true
     },
     {
       "name": "Favorite-Company-List",
@@ -605,7 +605,7 @@
       "name": "Verify-Emails",
       "title": "Verify Emails",
       "readOnlyHint": false,
-      "destructiveHint": false
+      "destructiveHint": true
     }
   ]
 }
