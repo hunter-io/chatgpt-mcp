@@ -8,6 +8,7 @@ overrides:
   # Security floors (Dependabot alerts). katex 0.18 is outside rehype-katex's
   # ^0.16 range, but only the unused apps-sdk-ui Markdown component loads it.
   "@babel/core@>=7.0.0 <7.29.6": "^7.29.6"
+  "hono@>=4.0.0 <4.13.26": "^4.13.26"
   "katex@>=0.11.0 <0.18.2": "0.18.10" # 0.18.11 is deprecated
   "qs@>=6.0.0 <6.16.0": "^6.16.0"
   "tinypool@<2.1.2": "^2.1.2"
