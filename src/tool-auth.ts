@@ -1,4 +1,5 @@
 import type { McpServer, RegisteredTool } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { currentClientUserAgent } from "./client-context"
 import { type McpTextResult, hunterErrorResult } from "./helpers"
 
 // Every tool needs the user's Hunter token. ChatGPT shows its sign-in prompt for
@@ -19,6 +20,10 @@ interface ToolConfig {
   _meta?: Record<string, unknown>
 }
 type RegisterTool = (name: string, config: ToolConfig, handler: ToolHandler) => RegisteredTool
+// The part of the SDK's `extra` that this file reads: the `_meta` of the request.
+interface RequestExtra {
+  _meta?: Record<string, unknown>
+}
 
 // The API does not check scopes per endpoint, so this states what a tool needs,
 // not what Rails enforces: a read-only tool must not ask for `write`.
@@ -41,6 +46,43 @@ export function signInRequiredResult(resourceMetadataUrl: string): McpTextResult
   }
 }
 
+// Public: the `event` of the log line for a tool call that carried no token.
+export const TOKENLESS_TOOL_CALL_EVENT = "tool_call_without_token"
+
+// The anonymized ids ChatGPT sends in the `_meta` of a tool call: the user, the
+// conversation, and the ChatGPT organization when there is one
+// (developers.openai.com/apps-sdk/reference, "`_meta` fields the client provides").
+const ANONYMIZED_ID_KEYS = {
+  openai_subject: "openai/subject",
+  openai_session: "openai/session",
+  openai_organization: "openai/organization",
+} as const
+
+// A call with no token needs no sign-in, so anyone can send these values.
+export const MAX_ANONYMIZED_ID_LENGTH = 200
+
+// A call with no token stops in this worker. It reaches neither the Hunter API
+// logs nor PostHog, so this line is the only record of its time and its tool
+// (HUN-26431). Workers Logs indexes the keys of a logged object.
+//
+// The line holds no token, no tool argument and no Hunter identity: with no
+// token, the worker cannot know the Hunter account. Do not write these ids for a
+// signed-in call. That would tie a ChatGPT user to a Hunter account.
+function logTokenlessToolCall(tool: string, extra: RequestExtra | undefined): void {
+  const { _meta: meta } = extra ?? {}
+  const line: Record<string, string> = { event: TOKENLESS_TOOL_CALL_EVENT, tool }
+
+  const userAgent = currentClientUserAgent()
+  if (userAgent) line.user_agent = userAgent
+
+  for (const [field, key] of Object.entries(ANONYMIZED_ID_KEYS)) {
+    const id = meta?.[key]
+    if (typeof id === "string" && id !== "") line[field] = id.slice(0, MAX_ANONYMIZED_ID_LENGTH)
+  }
+
+  console.log(line)
+}
+
 // Public: make every tool registered on `server` from now on declare the OAuth
 // scheme and, when the request carried no token, answer with the sign-in
 // challenge in place of its handler. Call it before the first registerTool.
@@ -53,7 +95,14 @@ export function requireSignIn(server: McpServer, options: { signedIn: boolean; r
     registerTool(
       name,
       { ...config, _meta: { ...meta, securitySchemes: securitySchemes(config) } },
-      options.signedIn ? handler : () => signInRequiredResult(options.resourceMetadataUrl),
+      options.signedIn
+        ? handler
+        : // The SDK passes the request's `extra` last: `(args, extra)`, or `(extra)`
+          // for a tool with no input schema.
+          (...args) => {
+            logTokenlessToolCall(name, args.at(-1) as RequestExtra | undefined)
+            return signInRequiredResult(options.resourceMetadataUrl)
+          },
     )
   server.registerTool = guarded as McpServer["registerTool"]
 }
