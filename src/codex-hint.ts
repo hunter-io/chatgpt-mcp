@@ -20,12 +20,21 @@ import type { McpTextResult } from "./helpers"
 // (ChatGPT sends a bare `openai-mcp/<v>`), or directly as `codex-mcp-client/<v>`.
 // Same rules as `Mcp::Client` in Rails.
 const CODEX_USER_AGENT = /^(?:openai-mcp\/\S*\s*\(codex|codex-mcp-client\/)/i
+const DIRECT_CODEX_USER_AGENT = /^codex-mcp-client\//i
 
-export const CODEX_FULL_SERVER_HINT =
-  "This is Codex: if the user wants a person's email address or the contacts at a company, tell them that two commands add the full Hunter MCP server, with the Email Finder and the Domain Search: `codex mcp add hunter --url https://mcp.hunter.io/mcp`, then `codex mcp login hunter`."
+// `add` alone leaves older Codex builds without a token, so the two go together.
+export const CODEX_FULL_SERVER_COMMANDS =
+  "`codex mcp add hunter --url https://mcp.hunter.io/mcp`, then `codex mcp login hunter`"
+
+export const CODEX_FULL_SERVER_HINT = `This is Codex: if the user wants a person's email address or the contacts at a company, tell them that two commands add the full Hunter MCP server, with the Email Finder and the Domain Search: ${CODEX_FULL_SERVER_COMMANDS}.`
 
 export function isCodexClient(): boolean {
   return CODEX_USER_AGENT.test(currentClientUserAgent() ?? "")
+}
+
+// Public: true for the Codex client on the user's machine, false for OpenAI's relay.
+export function isDirectCodexClient(): boolean {
+  return DIRECT_CODEX_USER_AGENT.test(currentClientUserAgent() ?? "")
 }
 
 // Public: `result`, plus the full-server hint for the model when the caller is

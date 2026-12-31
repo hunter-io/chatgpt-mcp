@@ -125,6 +125,63 @@ describe("a tool call with no token", () => {
       'resource_metadata="http://localhost:8787/.well-known/oauth-protected-resource"',
     )
   })
+
+  // The answer to one call with no token from the client that sends `userAgent`.
+  async function answerTo(userAgent: string) {
+    vi.stubGlobal("fetch", vi.fn())
+    const response = await worker.fetch(
+      new Request("https://chatgpt.hunter.io/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "user-agent": userAgent,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "Get-Account-Details", arguments: {} },
+        }),
+      }),
+      {} as Env,
+      { waitUntil: () => {}, passThroughOnException: () => {} } as ExecutionContext,
+    )
+    const body = await response.text()
+    const { result } = JSON.parse(body.slice(body.indexOf("{"))) as {
+      result: {
+        content: { text: string }[]
+        structuredContent: { error: { code: string; message: string } }
+        _meta: Record<string, string[]>
+      }
+    }
+    return result
+  }
+
+  // HUN-26431: this client sends no token, also after the user signs in, so "sign
+  // in, then try again" is a loop. Codex can sign in to mcp.hunter.io by itself.
+  it.each(["codex-mcp-client/0.0.0", "codex-mcp-client/0.180.0-alpha.5.1"])(
+    "gives %s, the Codex client on the user's machine, the two commands for the full server",
+    async (userAgent) => {
+      const result = await answerTo(userAgent)
+
+      const { message } = result.structuredContent.error
+      expect(message).toContain("`codex mcp add hunter --url https://mcp.hunter.io/mcp`, then `codex mcp login hunter`")
+      expect(message).not.toContain("then try again")
+      expect(result.content[0].text).toBe(message)
+      // The code and the challenge stay, for a Codex build that signs in from them.
+      expect(result.structuredContent.error.code).toBe("unauthorized")
+      expect(result._meta).toEqual({ "mcp/www_authenticate": [PRODUCTION_CHALLENGE] })
+    },
+  )
+
+  // OpenAI's relay sends the token after a sign-in, for ChatGPT and for Codex.
+  it.each(["openai-mcp/1.0.0", "openai-mcp/1.0.0 (Codex)"])("keeps the sign-in text for %s", async (userAgent) => {
+    const { message } = (await answerTo(userAgent)).structuredContent.error
+
+    expect(message).toContain("Sign in to Hunter, then try again.")
+    expect(message).not.toContain("codex mcp")
+  })
 })
 
 // HUN-26431: a call with no token stops in the worker, so this line is the only

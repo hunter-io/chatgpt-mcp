@@ -1,5 +1,6 @@
 import type { McpServer, RegisteredTool } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { currentClientUserAgent } from "./client-context"
+import { CODEX_FULL_SERVER_COMMANDS, isDirectCodexClient } from "./codex-hint"
 import { type McpTextResult, hunterErrorResult } from "./helpers"
 
 // Every tool needs the user's Hunter token. ChatGPT shows its sign-in prompt for
@@ -13,6 +14,13 @@ export const PRODUCTION_RESOURCE_METADATA_URL = "https://chatgpt.hunter.io/.well
 
 const SIGN_IN_REQUIRED_MESSAGE =
   "You are not signed in to Hunter. This call had no Hunter access token. Sign in to Hunter, then try again."
+
+// The Codex client on the user's machine sends this server no token, also after
+// the user signs in: OpenAI keeps the token of that sign-in, and only OpenAI's
+// relay sends it. "Sign in, then try again" sent those users round in a loop
+// (HUN-26431, openai/codex issues 57093 and 63552). The same client does send a
+// token to the full server after `codex mcp login`, so this text names it.
+const DIRECT_CODEX_SIGN_IN_REQUIRED_MESSAGE = `You are not signed in to Hunter. This call had no Hunter access token. If you signed in and this error comes back, this app did not send your token. To connect to Hunter directly, run two commands in a terminal: ${CODEX_FULL_SERVER_COMMANDS}.`
 
 type ToolHandler = (...args: unknown[]) => unknown
 interface ToolConfig {
@@ -36,8 +44,9 @@ function securitySchemes(config: ToolConfig): { type: "oauth2"; scopes: string[]
 // OpenAI requires both `error` and `error_description` in the challenge, and its
 // own no-token example sends `insufficient_scope`.
 export function signInRequiredResult(resourceMetadataUrl: string): McpTextResult {
+  const message = isDirectCodexClient() ? DIRECT_CODEX_SIGN_IN_REQUIRED_MESSAGE : SIGN_IN_REQUIRED_MESSAGE
   return {
-    ...hunterErrorResult({ code: "unauthorized", retryable: false, message: SIGN_IN_REQUIRED_MESSAGE }),
+    ...hunterErrorResult({ code: "unauthorized", retryable: false, message }),
     _meta: {
       "mcp/www_authenticate": [
         `Bearer resource_metadata="${resourceMetadataUrl}", error="insufficient_scope", error_description="Sign in to Hunter to continue"`,
